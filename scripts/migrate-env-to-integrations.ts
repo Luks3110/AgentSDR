@@ -31,7 +31,7 @@ const apply = process.argv.includes("--apply");
 const overwrite = process.argv.includes("--overwrite");
 
 /** Platform field → the env var that used to hold it (GoLogin, Cal.com and ElevenLabs never lived in env). */
-const FROM_ENV: Record<Exclude<PlatformKey, "gologin" | "calcom" | "elevenlabs">, Record<string, string>> = {
+const FROM_ENV: Record<Exclude<PlatformKey, "gologin" | "calcom" | "elevenlabs" | "hostinger">, Record<string, string>> = {
   unipile: {
     baseUrl: "UNIPILE_BASE_URL",
     apiKey: "UNIPILE_API_KEY",

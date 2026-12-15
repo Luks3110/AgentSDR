@@ -13,7 +13,8 @@ import { db } from "@/lib/db";
 import { mailboxes } from "./schema";
 import { inboundEvents } from "@/lib/inbox/schema";
 import { fetchNewInboundMessages, isStaleHistoryCursorError, testMailboxConnection } from "./gmail";
-import { isPlatformConnected } from "@/lib/platform/credentials";
+import { fetchHostingerMessages, StaleHostingerCursor } from "./hostinger";
+import { hostingerCredentials, isMailboxProviderConnected } from "./mailTransport";
 import { ingestGmailReply } from "./replyBridge";
 import { createStepLogger } from "@/lib/debugLog";
 import { currentOrganizationId, inOrg } from "@/lib/tenancy/scope";
@@ -29,13 +30,13 @@ type SyncMailboxOptions = {
   failedAttempts?: (gmailMessageId: string) => Promise<number>;
 };
 
-async function failedAttemptsInDb(gmailMessageId: string): Promise<number> {
+async function failedAttemptsInDb(gmailMessageId: string, source: string): Promise<number> {
   const [row] = await db
     .select({ n: count() })
     .from(inboundEvents)
     .where(and(
       inOrg(inboundEvents),
-      eq(inboundEvents.source, "gmail"),
+      eq(inboundEvents.source, source),
       eq(inboundEvents.processed, false),
       sql`${inboundEvents.payload} ->> 'gmailMessageId' = ${gmailMessageId}`,
     ));
@@ -48,17 +49,19 @@ async function failedAttemptsInDb(gmailMessageId: string): Promise<number> {
  * A mailbox of another organization is simply not found.
  */
 export async function syncMailboxInbox(mailboxId: string, options: SyncMailboxOptions = {}) {
-  if (!options.fetch && !(await isPlatformConnected("google"))) {
-    console.log("[outreach/gmailSync] Google Workspace is not connected; inbox sync skipped");
-    return { synced: 0 };
-  }
   const [mailbox] = await db.select().from(mailboxes).where(and(inOrg(mailboxes), eq(mailboxes.id, mailboxId))).limit(1);
-  if (!mailbox || mailbox.status !== "connected") return { synced: 0 };
-  if (!mailbox.lastHistoryId) return { synced: 0 }; // nothing to diff against yet
+  if (!mailbox || mailbox.status !== "connected" || !mailbox.lastHistoryId) return { synced: 0 };
+  const hostinger = mailbox.provider === "hostinger";
+  const source = hostinger ? "hostinger" : "gmail";
+  if (!options.fetch && !(await isMailboxProviderConnected(mailbox.provider, mailbox.emailAddress))) {
+    return { synced: 0, blocked: hostinger };
+  }
 
   let syncResult;
   try {
-    syncResult = await (options.fetch ?? fetchNewInboundMessages)(mailbox.emailAddress, mailbox.lastHistoryId);
+    syncResult = hostinger && !options.fetch
+      ? await fetchHostingerMessages(await hostingerCredentials(mailbox.emailAddress), mailbox.id, mailbox.lastHistoryId)
+      : { ...await (options.fetch ?? fetchNewInboundMessages)(mailbox.emailAddress, mailbox.lastHistoryId), pending: false };
   } catch (err) {
     // A stale cursor (Gmail's history retention window passed, or the
     // stored id predates it) means every future push would fail identically
@@ -66,7 +69,7 @@ export async function syncMailboxInbox(mailboxId: string, options: SyncMailboxOp
     // pushes resume working. This does mean any mail that arrived between
     // the last successful sync and now is missed; there's no way to recover
     // that once the cursor itself is gone (Gmail's own limitation).
-    if (isStaleHistoryCursorError(err)) {
+    if (!hostinger && isStaleHistoryCursorError(err)) {
       const test = await (options.testConnection ?? testMailboxConnection)(mailbox.emailAddress);
       await db
         .update(mailboxes)
@@ -78,25 +81,27 @@ export async function syncMailboxInbox(mailboxId: string, options: SyncMailboxOp
       return { synced: 0, error: "stale_cursor_rebootstrapped" };
     }
 
-    const message = err instanceof Error ? err.message : String(err);
+    const message = err instanceof StaleHostingerCursor
+      ? "Hostinger changed the inbox identifiers. Retest the mailbox to reinitialize reply sync."
+      : hostinger ? "Could not sync the Hostinger inbox" : err instanceof Error ? err.message : String(err);
     await db.update(mailboxes).set({ lastError: `sync failed: ${message}` }).where(and(inOrg(mailboxes), eq(mailboxes.id, mailboxId)));
-    throw err;
+    throw new Error(message);
   }
 
-  const { messages, newHistoryId } = syncResult;
+  const { messages, newHistoryId, pending } = syncResult;
 
   let synced = 0;
   const failures: string[] = [];
   const givenUp: string[] = [];
   for (const msg of messages) {
     const log = createStepLogger();
-    log.info(`Gmail inbound message ${msg.gmailMessageId} — processing`);
+    log.info(`${source} inbound message ${msg.gmailMessageId} — processing`);
     try {
       const result = await (options.ingest ?? ingestGmailReply)(mailbox.emailAddress, msg, log);
       log.finish(result.skipped ? "skipped" : "ok");
       await db.insert(inboundEvents).values({
         organizationId: currentOrganizationId(),
-        source: "gmail",
+        source,
         eventType: "inbound_message",
         title: msg.fromName || msg.fromEmail || null,
         status: log.status,
@@ -111,7 +116,7 @@ export async function syncMailboxInbox(mailboxId: string, options: SyncMailboxOp
       log.finish("error");
       await db.insert(inboundEvents).values({
         organizationId: currentOrganizationId(),
-        source: "gmail",
+        source,
         eventType: "inbound_message",
         title: msg.fromName || msg.fromEmail || null,
         status: log.status,
@@ -120,7 +125,9 @@ export async function syncMailboxInbox(mailboxId: string, options: SyncMailboxOp
         processed: false,
         error: message,
       });
-      const attempts = await (options.failedAttempts ?? failedAttemptsInDb)(msg.gmailMessageId);
+      const attempts = options.failedAttempts
+        ? await options.failedAttempts(msg.gmailMessageId)
+        : await failedAttemptsInDb(msg.gmailMessageId, source);
       if (attempts >= MAX_INGEST_ATTEMPTS) {
         console.error(`[outreach/gmailSync] gave up on message ${msg.gmailMessageId} after ${attempts} failed attempts: ${message}`);
         givenUp.push(`${msg.gmailMessageId}: ${message}`);
@@ -136,12 +143,12 @@ export async function syncMailboxInbox(mailboxId: string, options: SyncMailboxOp
     throw new Error(message);
   }
 
-  if (newHistoryId && newHistoryId !== mailbox.lastHistoryId) {
+  if (newHistoryId && (newHistoryId !== mailbox.lastHistoryId || (hostinger && mailbox.lastError))) {
     const lastError = givenUp.length > 0
       ? `skipped ${givenUp.length} message(s) after ${MAX_INGEST_ATTEMPTS} failed attempts (see inbound log): ${givenUp.join("; ")}`
       : null;
-    await db.update(mailboxes).set({ lastHistoryId: newHistoryId, lastError }).where(and(inOrg(mailboxes), eq(mailboxes.id, mailboxId)));
+    await db.update(mailboxes).set({ lastHistoryId: newHistoryId, lastError }).where(and(inOrg(mailboxes), eq(mailboxes.id, mailboxId), eq(mailboxes.lastHistoryId, mailbox.lastHistoryId)));
   }
 
-  return { synced };
+  return { synced, blocked: pending };
 }

@@ -1,7 +1,7 @@
 import { and, eq, sql } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { mailboxes, outreachCampaigns } from "./schema";
-import { testMailboxConnection } from "./gmail";
+import { emailProviderForNewMailbox, testMailboxConnection } from "./mailTransport";
 import { channelRules } from "@/lib/channels/rules.server";
 import { mailboxHoursFromWeekly } from "./workingHours";
 import type { MailboxSettingsUpdate } from "./mailboxSettings";
@@ -36,9 +36,8 @@ export type ConnectMailboxResult =
   | { ok: false; error: string };
 
 /**
- * Adds (or re-tests) a mailbox: stores the row, calls Gmail to verify our
- * service account can actually impersonate this address, then records the
- * outcome. This is the entire "connect" flow — no OAuth screen, no password.
+ * Adds or re-tests a mailbox through its organization's provider credentials.
+ * Re-tests keep the existing provider and preserve a valid Hostinger cursor.
  */
 export async function connectMailbox(input: {
   emailAddress: string;
@@ -57,7 +56,7 @@ export async function connectMailbox(input: {
     .where(and(inOrg(mailboxes), eq(mailboxes.emailAddress, emailAddress)))
     .limit(1);
   if (!existing) {
-    // A Gmail mailbox belongs to exactly one organization (email_address is
+    // A mailbox belongs to exactly one organization (email_address is
     // globally unique), so one already connected elsewhere cannot be added.
     const [elsewhere] = await db
       .select({ id: mailboxes.id })
@@ -66,6 +65,8 @@ export async function connectMailbox(input: {
       .limit(1);
     if (elsewhere) return { ok: false, error: `${emailAddress} is already connected to another organization` };
   }
+
+  const provider = existing?.provider ?? await emailProviderForNewMailbox(emailAddress);
 
   // A new mailbox starts from the organization's sending rules; after that its
   // own limit and hours are edited per mailbox.
@@ -78,6 +79,7 @@ export async function connectMailbox(input: {
         .values({
           organizationId: currentOrganizationId(),
           emailAddress,
+          provider,
           displayName: input.displayName?.trim() || null,
           signatureHtml: input.signatureHtml?.trim() || null,
           status: "connecting",
@@ -87,7 +89,7 @@ export async function connectMailbox(input: {
         .returning({ id: mailboxes.id })
     )[0].id;
 
-  const test = await testMailboxConnection(emailAddress);
+  const test = await testMailboxConnection(emailAddress, provider);
 
   if (test.ok) {
     await db
@@ -96,7 +98,9 @@ export async function connectMailbox(input: {
         status: "connected",
         lastError: null,
         lastTestedAt: new Date(),
-        lastHistoryId: test.historyId,
+        lastHistoryId: provider === "hostinger" && existing?.lastHistoryId?.split(":")[0] === test.historyId?.split(":")[0]
+          ? existing?.lastHistoryId ?? test.historyId
+          : test.historyId,
         displayName: input.displayName?.trim() || existing?.displayName || null,
         ...(input.signatureHtml !== undefined ? { signatureHtml: input.signatureHtml?.trim() || null } : {}),
         updatedAt: new Date(),

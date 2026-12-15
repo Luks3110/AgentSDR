@@ -23,12 +23,12 @@ export default function EmailAccountsPage() {
       title="Email accounts"
       description="The mailboxes outreach campaigns send from."
       actions={
-        <RequiresPlatform platform="google" fallback={null}>
+        <RequiresPlatform platform="google" alternative="hostinger" fallback={null}>
           <AddMailboxButton />
         </RequiresPlatform>
       }
     >
-      <RequiresPlatform platform="google">
+      <RequiresPlatform platform="google" alternative="hostinger">
         <Mailboxes />
       </RequiresPlatform>
     </SettingsPage>

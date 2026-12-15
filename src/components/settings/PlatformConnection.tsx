@@ -457,7 +457,7 @@ export function PlatformLogo({ src, size = "medium" }: { src: string; size?: "sm
       )}
     >
       {/* eslint-disable-next-line @next/next/no-img-element -- a static brand asset from public/ */}
-      <img src={src} alt="" className="size-full object-contain" />
+      {src ? <img src={src} alt="" className="size-full object-contain" /> : <span aria-hidden="true">@</span>}
     </span>
   );
 }

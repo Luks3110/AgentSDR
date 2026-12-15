@@ -2829,6 +2829,7 @@ CREATE TABLE public.outreach_mailbox_queue (
 CREATE TABLE public.outreach_mailboxes (
     id uuid DEFAULT gen_random_uuid() NOT NULL,
     email_address text NOT NULL,
+    provider text DEFAULT 'google'::text NOT NULL,
     display_name text,
     status text DEFAULT 'connecting'::text NOT NULL,
     last_error text,

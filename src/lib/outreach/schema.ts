@@ -14,6 +14,8 @@ import { sql } from "drizzle-orm";
 import { people } from "@/lib/leads/schema";
 import { organizations } from "@/lib/auth/schema";
 
+export type MailboxProvider = "google" | "hostinger";
+
 export type MailboxStatus = "connecting" | "connected" | "failed" | "disabled";
 
 export type WorkingDay = { enabled: boolean; from: string; to: string }; // from/to as "HH:mm" 24h
@@ -57,10 +59,11 @@ export const mailboxes = pgTable("outreach_mailboxes", {
   id: uuid("id").primaryKey().defaultRandom(),
   emailAddress: text("email_address").notNull().unique(),
   displayName: text("display_name"),
+  provider: text("provider").notNull().default("google").$type<MailboxProvider>(),
   status: text("status").notNull().default("connecting").$type<MailboxStatus>(),
   lastError: text("last_error"),
   lastTestedAt: timestamp("last_tested_at", { withTimezone: true }),
-  /** Gmail History API cursor — set once the first successful sync/watch runs. */
+  /** Gmail history ID or Hostinger IMAP UIDVALIDITY:UID cursor. */
   lastHistoryId: text("last_history_id"),
   dailySendLimit: integer("daily_send_limit").notNull().default(30),
   todayEmailsSent: integer("today_emails_sent").notNull().default(0),

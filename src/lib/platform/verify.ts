@@ -3,6 +3,8 @@ import "server-only";
 import { HeadBucketCommand, S3Client } from "@aws-sdk/client-s3";
 import { google } from "googleapis";
 import type { PlatformCredentials, PlatformKey } from "./catalog";
+import { verifyHostingerMailbox } from "@/lib/outreach/hostinger";
+import { isValidEmail } from "@/lib/email/recipients";
 import { googleServiceAccount, r2Client } from "./clients";
 
 /**
@@ -16,6 +18,12 @@ export async function verifyPlatformCredentials<K extends PlatformKey>(
 ): Promise<void> {
   if (key === "unipile") return verifyUnipile(credentials as PlatformCredentials["unipile"]);
   if (key === "google") return verifyGoogle(credentials as PlatformCredentials["google"]);
+  if (key === "hostinger") {
+    const input = credentials as PlatformCredentials["hostinger"];
+    if (!isValidEmail(input.email)) throw new Error("Enter the full Hostinger mailbox address");
+    await verifyHostingerMailbox(input);
+    return;
+  }
   if (key === "r2") return verifyR2(credentials as PlatformCredentials["r2"]);
   if (key === "gologin") return verifyGoLogin(credentials as PlatformCredentials["gologin"]);
   if (key === "calcom") return verifyCalcom(credentials as PlatformCredentials["calcom"]);

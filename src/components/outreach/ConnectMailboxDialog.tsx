@@ -61,7 +61,7 @@ export default function ConnectMailboxDialog({ onClose }: { onClose: () => void 
       <Modal.Content size="max-w-lg" hideClose={testing} onEscapeKeyDown={(event) => testing && event.preventDefault()}>
         <Modal.Header icon={RiMailAddLine}>
           <Modal.Title>Add a mailbox</Modal.Title>
-          <Modal.Description>A Google Workspace address already authorised for sending. It is tested before it is saved.</Modal.Description>
+          <Modal.Description>Add and test an address from a connected email provider.</Modal.Description>
           <DocsLink page="email/connect#add-a-mailbox" appearance="inline" className="mt-1.5 text-paragraph-xs" />
         </Modal.Header>
 
@@ -72,7 +72,7 @@ export default function ConnectMailboxDialog({ onClose }: { onClose: () => void 
                 label="Email address"
                 htmlFor="mailbox-email"
                 required
-                description="Must be authorised for our app's client ID in the Workspace admin console (domain-wide delegation)."
+                description="Use the address from your Hostinger connection or an authorized Google Workspace address."
               >
                 <Input.Root size="medium">
                   <Input.Wrapper>

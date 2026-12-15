@@ -34,7 +34,7 @@ export async function POST(req: NextRequest) {
   if (!emailAddress) return NextResponse.json({ ok: true });
 
   const [mailbox] = await db.select().from(mailboxes).where(eq(mailboxes.emailAddress, emailAddress)).limit(1);
-  if (!mailbox) return NextResponse.json({ ok: true }); // not one of ours — ignore
+  if (!mailbox || mailbox.provider !== "google") return NextResponse.json({ ok: true }); // not one of ours — ignore
 
   try {
     const result = await runInOrganization(mailbox.organizationId, () => syncMailboxInbox(mailbox.id));

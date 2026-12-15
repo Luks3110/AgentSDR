@@ -17,8 +17,7 @@ export async function GET(request: NextRequest) {
 }
 
 // POST /api/outreach/mailboxes — connect a mailbox: { emailAddress, displayName?, signatureHtml? }
-// No password/OAuth — just names the address; we test whether our service
-// account's domain-wide delegation is authorized to impersonate it.
+// Validates against the organization's connected provider for that address.
 export async function POST(req: NextRequest) {
   try {
     return await withOrgContext(req, async () => {

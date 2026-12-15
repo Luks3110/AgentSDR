@@ -16,7 +16,7 @@
 
 import { docsPageUrl } from "@/lib/support";
 
-export type PlatformKey = "unipile" | "google" | "r2" | "gologin" | "calcom" | "langfuse" | "elevenlabs";
+export type PlatformKey = "unipile" | "google" | "hostinger" | "r2" | "gologin" | "calcom" | "langfuse" | "elevenlabs";
 
 /** The decrypted credential object stored for each platform. */
 export type PlatformCredentials = {
@@ -38,6 +38,7 @@ export type PlatformCredentials = {
     /** Pub/Sub topic Gmail publishes new-mail notifications to. Empty means replies are not picked up. */
     gmailWatchTopic: string;
   };
+  hostinger: { email: string; password: string };
   r2: {
     accountId: string;
     accessKeyId: string;
@@ -230,6 +231,23 @@ export const PLATFORM_INTEGRATIONS: readonly PlatformIntegration[] = [
         return { clientEmail: key.client_email, privateKey: key.private_key };
       },
     },
+  },
+  {
+    key: "hostinger",
+    name: "Hostinger Mail",
+    description: "Send from a Hostinger mailbox and sync its replies into the inbox.",
+    enables: ["Email accounts", "Email campaigns and reply sync"],
+    websiteUrl: "https://mail.hostinger.com",
+    iconUrl: "",
+    guideUrl: "https://www.hostinger.com/support/1575756-how-to-get-email-account-configuration-details-for-hostinger-email/",
+    setupSteps: [
+      "Enter the email address and mailbox password you use to sign in to Hostinger Webmail.",
+      "Save the connection, then add the same address under Settings → Email → Accounts.",
+    ],
+    fields: [
+      { key: "email", label: "Mailbox address", inputType: "text", required: true, secret: false },
+      { key: "password", label: "Mailbox password", inputType: "password", required: true, secret: true },
+    ],
   },
   {
     key: "r2",
@@ -425,6 +443,7 @@ export const OPENROUTER_ICON_URL = "/Integrations - Icon/openrouter.svg";
  */
 export const PLATFORM_SETTINGS_HREF: Record<PlatformKey, string> = {
   google: "/settings/email-connection",
+  hostinger: "/settings/email-connection",
   unipile: "/settings/linkedin-connection",
   r2: "/settings/whatsapp-connection",
   gologin: "/settings/whatsapp-connection",
@@ -436,6 +455,7 @@ export const PLATFORM_SETTINGS_HREF: Record<PlatformKey, string> = {
 /** Where that page sits in the Settings sidebar, for messages. */
 export const PLATFORM_SETTINGS_LABEL: Record<PlatformKey, string> = {
   google: "Settings → Email → Connection",
+  hostinger: "Settings → Email → Connection",
   unipile: "Settings → LinkedIn → Connection",
   r2: "Settings → WhatsApp → Integrations",
   gologin: "Settings → WhatsApp → Integrations",

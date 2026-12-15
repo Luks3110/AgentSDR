@@ -310,6 +310,9 @@ function normalize<K extends PlatformKey>(key: K, raw: Record<string, string>): 
     };
     return value as PlatformCredentials[K];
   }
+  if (key === "hostinger") {
+    return { email: text("email").toLowerCase(), password: raw.password ?? "" } as PlatformCredentials[K];
+  }
   if (key === "gologin") {
     const value: PlatformCredentials["gologin"] = { apiToken: text("apiToken") };
     return value as PlatformCredentials[K];

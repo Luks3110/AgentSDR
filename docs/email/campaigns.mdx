@@ -133,7 +133,7 @@ Pausing does not change leads' positions. They continue from the step they were 
 
 A lead leaves the sequence, and nothing more is sent to them, when:
 
-- **They reply.** When a reply from a lead arrives, the lead becomes **Replied**, their queued emails are removed, and the reply goes to [Action required](/crm/action-required). This applies to a reply on any channel, so an answer on LinkedIn also stops their email follow-ups. Reply detection needs the Gmail Pub/Sub topic described in [Connect email](/email/connect).
+- **They reply.** When a reply from a lead arrives, the lead becomes **Replied**, their queued emails are removed, and the reply goes to [Action required](/crm/action-required). This applies to a reply on any channel, so an answer on LinkedIn also stops their email follow-ups. Gmail needs a Pub/Sub topic for reply detection. Hostinger Mail syncs replies over IMAP. See [Connect email](/email/connect).
 - **Their email bounces.** AgentSDR reads delivery failure reports in your mailbox, marks the lead **Bounced**, and adds the address to the suppression list. A temporary "delay" notice does not suppress anyone, because delivery may still succeed.
 - **They unsubscribe.** Every email has an **Unsubscribe** link and a one-click unsubscribe header, so Gmail and Outlook can show their own button. Either way the address is added to the suppression list and the lead becomes **Suppressed**.
 - **They are marked Do Not Contact** anywhere in your workspace. This is checked again right before each send.

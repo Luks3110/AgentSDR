@@ -4,15 +4,15 @@ description: "Read and answer email replies in the Master Inbox, and use tasks a
 icon: "inbox"
 ---
 
-The Master Inbox is one place to read the email that arrives in all your connected mailboxes, instead of opening each Gmail account. It is where replies to your campaigns land, and it is how a reply gets from a mailbox into the AI CRM. Open it from **Email → Inbox**.
+The Master Inbox is one place to read the email that arrives in all your connected mailboxes, instead of opening each mailbox separately. It is where replies to your campaigns land, and it is how a reply gets from a mailbox into the AI CRM. Open it from **Email → Inbox**.
 
 <Info>
-The inbox fills only while [Google Workspace is connected with a Gmail Pub/Sub topic](/email/connect). Without the topic, sending works but incoming mail is not picked up.
+Gmail requires a Pub/Sub topic to sync replies. Hostinger Mail polls its inbox over IMAP after its address is added in Settings. See [Connect email](/email/connect).
 </Info>
 
 ## What lands here
 
-When Gmail tells AgentSDR a mailbox has new mail, the message is stored in the inbox. Two kinds of sender are treated differently:
+When AgentSDR finds new mail in a connected mailbox, the message is stored in the inbox. Two kinds of sender are treated differently:
 
 - **Someone you have emailed in a campaign.** The message is stored here and also sent to the CRM as a reply from that person. That is what creates work in [Action required](/crm/action-required).
 - **Anyone else.** The message is stored here so you can see it, but it creates no CRM record and no CRM work.

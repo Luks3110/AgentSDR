@@ -6,7 +6,7 @@ export const dynamic = "force-dynamic";
 export default function Page() {
   return (
     <ConnectionSettingsPage
-      platforms={[{ platform: "google" }]}
+      platforms={[{ platform: "google" }, { platform: "hostinger" }]}
       comingSoon={[
         {
           name: "Microsoft Outlook",
@@ -16,7 +16,7 @@ export default function Page() {
         },
       ]}
       title="Email connection"
-      description="The Google Workspace service account that sends and reads Gmail for every mailbox in Email → Accounts. Microsoft Outlook is coming soon."
+      description="Connect Google Workspace or Hostinger Mail to send email and sync replies."
     />
   );
 }

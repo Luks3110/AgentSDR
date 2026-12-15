@@ -16,8 +16,8 @@ import { companies, people } from "@/lib/leads/schema";
 import { personVariables } from "@/lib/leads/variables";
 import { mailboxes, outreachLeads, outreachEmails, outreachCampaigns, outreachMailboxQueue } from "./schema";
 import type { SequenceStep } from "./schema";
-import { sendEmail } from "./gmail";
-import { isPlatformConnected } from "@/lib/platform/credentials";
+import { isMailboxProviderConnected, sendEmail } from "./mailTransport";
+import { pollHostingerInboxes } from "./hostingerSync";
 import { isSuppressed } from "./suppression";
 import { isWithinWorkingHours } from "./workingHours";
 import { channelRules } from "@/lib/channels/rules.server";
@@ -26,7 +26,7 @@ import { fillTemplate, renderEmail, unsubscribePostUrl } from "./render";
 import { isMigrationControlPaused } from "@/lib/migration/controls";
 import { isEmailDoNotContact, isPersonDoNotContact } from "@/lib/crm/policies";
 import { mailboxHasAutoFollowUpWaiting } from "@/lib/crm/autoFollowUps";
-import { inOrg, currentOrganizationId, runInOrganization } from "@/lib/tenancy/scope";
+import { currentOrganizationId, inOrg, runInOrganization } from "@/lib/tenancy/scope";
 import { leadsInOrg } from "./orgScope";
 import { advanceLeadAfterSend, failLead } from "./leadProgress";
 import { classifySendError, MAILBOX_FAILURE_BACKOFF_MS, MAX_SEND_ATTEMPTS } from "./sendErrors";
@@ -75,6 +75,7 @@ export async function runSchedulerTick(options: { send?: SendFunction; now?: Dat
   }
   const now = options.now ?? new Date();
   const send = options.send ?? sendEmail;
+  const blockedHostingerMailboxes = options.send ? new Set<string>() : await pollHostingerInboxes();
 
   // One global loop, one scope per organization: the queue rows are grouped by
   // the organization their mailbox belongs to, and each organization's portion
@@ -86,7 +87,7 @@ export async function runSchedulerTick(options: { send?: SendFunction; now?: Dat
     .innerJoin(mailboxes, eq(outreachMailboxQueue.mailboxId, mailboxes.id));
   for (const { organizationId } of queuedOrganizations) {
     try {
-      await runInOrganization(organizationId, () => tickOrganization(result, now, send, Boolean(options.send)));
+      await runInOrganization(organizationId, () => tickOrganization(result, now, send, Boolean(options.send), blockedHostingerMailboxes));
     } catch (err) {
       console.error(`[outreach/scheduler] organization ${organizationId} tick failed:`, err);
       result.failed += 1;
@@ -95,14 +96,9 @@ export async function runSchedulerTick(options: { send?: SendFunction; now?: Dat
   return result;
 }
 
-async function tickOrganization(result: TickResult, now: Date, send: SendFunction, injectedSender: boolean) {
-  // An injected sender (tests) bypasses Gmail entirely, so only the real one needs credentials.
-  // Google is connected per organization: one without it is skipped, not the whole tick.
-  if (!injectedSender && !(await isPlatformConnected("google"))) {
-    console.log(`[outreach/scheduler] Google Workspace is not connected for organization ${currentOrganizationId()}; skipped`);
-    return;
-  }
-
+async function tickOrganization(
+  result: TickResult, now: Date, send: SendFunction, injectedSender: boolean, blockedHostingerMailboxes: Set<string>,
+) {
   const queuedMailboxIds = await db
     .selectDistinct({ mailboxId: outreachMailboxQueue.mailboxId })
     .from(outreachMailboxQueue)
@@ -118,6 +114,8 @@ async function tickOrganization(result: TickResult, now: Date, send: SendFunctio
   for (const { mailboxId } of queuedMailboxIds) {
     const [mailbox] = await db.select().from(mailboxes).where(and(inOrg(mailboxes), eq(mailboxes.id, mailboxId))).limit(1);
     if (!mailbox || mailbox.status !== "connected") continue;
+    if (!injectedSender && !(await isMailboxProviderConnected(mailbox.provider, mailbox.emailAddress))) continue;
+    if (blockedHostingerMailboxes.has(mailbox.id)) continue;
 
     if (mailbox.nextEmailTime && mailbox.nextEmailTime > now) {
       result.skippedThrottle += 1;
@@ -344,7 +342,7 @@ async function sendNextStep(
       threadId: gmailThreadId,
       unsubscribeUrl: unsubscribePostUrl(lead.email),
       sendId: emailRow.id,
-    });
+    }, mailbox.provider);
   } catch (err) {
     await recordSendFailure(err, emailRow, lead, mailbox, now);
     result.failed += 1;

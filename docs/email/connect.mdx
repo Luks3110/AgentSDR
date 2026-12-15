@@ -1,14 +1,21 @@
 ---
 title: "Connect email"
-description: "Connect Google Workspace, add the mailboxes campaigns send from, and set each mailbox's signature and sending hours."
+description: "Connect Google Workspace or Hostinger Mail, then add the mailboxes that send campaigns and receive replies."
 icon: "mail"
 ---
 
-Email in AgentSDR sends and reads Gmail through a Google Workspace service account. You connect that account once for your organization, then add the individual mailboxes (for example `rep@yourcompany.com`) that campaigns send from. All of it lives under **Settings → Email**, which has three tabs: **Mailboxes**, **Connection** and **Sending rules**.
+Use **Settings → Email → Connection** to connect a provider for your organization. Then add the sending address under **Settings → Email → Accounts**.
 
-<Info>
-Only Google Workspace mailboxes are supported today. Microsoft Outlook is listed on the **Connection** tab as "coming soon".
-</Info>
+## Connect Hostinger Mail
+
+1. Click **Connect** on the Hostinger Mail card. Enter your full mailbox address and the mailbox password you use in Hostinger Webmail.
+2. Save the connection. AgentSDR verifies SMTP over TLS and checks that IMAP can open the inbox and find the Sent folder. The password is encrypted at rest.
+3. Under **Settings → Email → Accounts**, add the same address and click **Connect & test**. An owner or admin can configure one Hostinger mailbox per organization. Existing Google Workspace addresses can still be used.
+4. Select that account when configuring an email campaign. Replies received after setup sync into the inbox through IMAP. The default polling interval is one minute. Messages already present when you connect are not imported.
+
+The connection uses [Hostinger Email's standard servers](https://www.hostinger.com/support/1575756-how-to-get-email-account-configuration-details-for-hostinger-email/). Titan Email uses different servers.
+
+For a self-hosted database already in use, apply `scripts/add-outreach-mailbox-provider.sql` to the database before starting the updated app. Fresh installs include the column in their schema.
 
 ## Connect Google Workspace
 

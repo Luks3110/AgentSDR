@@ -3,8 +3,8 @@ import { db } from "@/lib/db";
 import { inboxContacts, inboxMessages } from "@/lib/inbox/schema";
 import { people } from "@/lib/leads/schema";
 import { connections as linkedinConnections, messages as linkedinMessages } from "@/lib/linkedin/schema";
-import { isPlatformConnected, isPlatformNotConnectedError } from "@/lib/platform/credentials";
-import { sendEmail } from "@/lib/outreach/gmail";
+import { isPlatformNotConnectedError } from "@/lib/platform/credentials";
+import { emailProviderForMailbox, isMailboxProviderConnected, sendEmail } from "@/lib/outreach/mailTransport";
 import { sendMessage as sendLinkedInMessage } from "@/services/unipile.service";
 import {
   deliverWhatsappFromCrm,
@@ -55,7 +55,7 @@ import {
 import { workflowStateAfterOffScriptSend } from "./manualOutbound";
 
 export type NormalizedCrmSendResult = {
-  provider: "gmail" | "unipile";
+  provider: "gmail" | "hostinger" | "unipile";
   providerMessageId: string | null;
   providerThreadId: string | null;
   rfcMessageId: string | null;
@@ -163,7 +163,10 @@ function providerErrorIsDefinite(error: unknown): boolean {
 
 export const sendThroughCrmProvider: CrmSendAdapter = async (input) => {
   if (input.channel === "email") {
-    if (!(await isPlatformConnected("google"))) throw new DefiniteCrmSendError("Google Workspace is not connected — connect it in Settings → Email → Connection");
+    const provider = await emailProviderForMailbox(input.accountRef);
+    if (!(await isMailboxProviderConnected(provider, input.accountRef))) {
+      throw new DefiniteCrmSendError("Email provider is disconnected — connect it in Settings → Email → Connection");
+    }
     if (!input.recipientEmail) throw new DefiniteCrmSendError("The Person has no Email address");
     if (!input.subject) throw new DefiniteCrmSendError("Email subject is required");
     const result = await sendEmail({
@@ -177,9 +180,9 @@ export const sendThroughCrmProvider: CrmSendAdapter = async (input) => {
       inReplyTo: input.inReplyTo ?? undefined,
       references: input.references?.length ? input.references : input.inReplyTo ? [input.inReplyTo] : undefined,
       threadId: input.providerThreadId ?? undefined,
-    });
+    }, provider);
     return {
-      provider: "gmail",
+      provider: provider === "hostinger" ? "hostinger" : "gmail",
       providerMessageId: result.id,
       providerThreadId: result.threadId,
       rfcMessageId: result.messageId,
@@ -751,7 +754,7 @@ export async function reconcileDeliveryUncertain(input: {
       personId: scope.record.personId,
       request,
     }, {
-      provider: scope.attempt.provider as "gmail" | "unipile",
+      provider: scope.attempt.provider as "gmail" | "hostinger" | "unipile",
       providerMessageId: input.providerMessageId ?? scope.attempt.providerMessageId,
       providerThreadId: request.providerThreadId,
       rfcMessageId: scope.attempt.providerRequestId,

@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getMailbox } from "@/lib/outreach/mailboxes";
-import { sendEmail } from "@/lib/outreach/gmail";
+import { sendEmail } from "@/lib/outreach/mailTransport";
 import { withOrgContext, authContextErrorResponse } from "@/lib/auth/context";
 
 // POST /api/outreach/mailboxes/[id]/send-test — { to } — sends a one-off
@@ -29,7 +29,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
           to: [body.to],
           subject: "AgentSDR test email",
           text: `This is a test email from ${mailbox.emailAddress}, sent via AgentSDR to confirm the mailbox is working.`,
-        });
+        }, mailbox.provider);
         return NextResponse.json({ ok: true, result });
       } catch (err) {
         const message = err instanceof Error ? err.message : String(err);
