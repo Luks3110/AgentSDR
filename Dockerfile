@@ -9,6 +9,7 @@ FROM oven/bun:1-alpine AS builder
 WORKDIR /app
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
+RUN bun build src/lib/ai/server/chatgpt/cli.ts --target=bun --outfile=/tmp/chatgpt.js
 RUN bun run build
 # The demo seed as one file, for a public demo (DEMO_MODE=true) to rebuild its
 # own database when the schema or seed changes (scripts/db/demo-sync.ts).
@@ -55,6 +56,9 @@ COPY --from=builder --chown=nextjs:nodejs /app/demo-seed ./demo-seed
 # empty database (see docker/entrypoint.sh).
 COPY docker/entrypoint.sh /usr/local/bin/agentsdr-entrypoint
 RUN chmod 755 /usr/local/bin/agentsdr-entrypoint
+
+COPY --from=builder /tmp/chatgpt.js ./chatgpt.js
+RUN mkdir -m 700 /var/lib/agentsdr-chatgpt && chown nextjs:nodejs /var/lib/agentsdr-chatgpt
 
 USER nextjs
 EXPOSE 3000

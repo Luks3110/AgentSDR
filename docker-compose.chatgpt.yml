@@ -1,0 +1,22 @@
+# Use with docker-compose.yml and docker-compose.build.yml (Compose >= 2.24.4).
+services:
+  app:
+    ports: !override
+      - "127.0.0.1:${PORT:-3000}:3000"
+    environment:
+      CRM_AI_PROVIDER: chatgpt
+      CHATGPT_ORG_ID: ${CHATGPT_ORG_ID:-}
+      CHATGPT_MODEL: ${CHATGPT_MODEL:-}
+    volumes:
+      - chatgpt-state:/var/lib/agentsdr-chatgpt
+  chatgpt:
+    image: agentsdr:local
+    profiles: [auth]
+    entrypoint: ["bun", "/app/chatgpt.js"]
+    environment:
+      CHATGPT_DOCKER: "1"
+      CHATGPT_ORG_ID: ${CHATGPT_ORG_ID:-}
+    volumes:
+      - chatgpt-state:/var/lib/agentsdr-chatgpt
+volumes:
+  chatgpt-state:

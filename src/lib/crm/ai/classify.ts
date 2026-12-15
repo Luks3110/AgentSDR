@@ -1,5 +1,6 @@
 import "server-only";
 
+import { completeCrmText } from "@/lib/ai/server/crmCompletion";
 import { completeStructuredWithOpenRouter } from "@/lib/ai/server/structuredCompletion";
 import { getPrompt } from "@/lib/observability/langfuse";
 import type { PromptName } from "@/lib/prompts/registry";
@@ -226,11 +227,12 @@ export function validateClassifierOutput(
   };
 }
 
-export const completeClassificationWithOpenRouter: ClassificationCompletion = async (
+async function completeClassification(
   input: ClassificationCompletionInput,
-): Promise<ClassificationCompletionResult> => {
+  complete: (request: Parameters<typeof completeCrmText>[0]) => ReturnType<typeof completeCrmText> = completeCrmText,
+): Promise<ClassificationCompletionResult> {
   const tool = await getPrompt("crm/classify-tool");
-  return completeStructuredWithOpenRouter({
+  return complete({
     requestedModel: input.requestedModel,
     timeoutMs: input.timeoutMs,
     systemPrompt: input.systemPrompt,
@@ -247,7 +249,10 @@ export const completeClassificationWithOpenRouter: ClassificationCompletion = as
       prompts: [...(input.trace?.prompts ?? []), tool],
     },
   });
-};
+}
+
+export const completeClassificationWithOpenRouter: ClassificationCompletion = (input) =>
+  completeClassification(input, completeStructuredWithOpenRouter);
 
 export async function classifyCrmReply(
   input: ClassifyCrmReplyInput,
@@ -269,7 +274,7 @@ export async function classifyCrmReply(
   });
   const jsonSchema = classifierJsonSchema(input);
   const { templates, prompts } = await resolveTemplates(CLASSIFICATION_PROMPTS);
-  const completion = await (dependencies.complete ?? completeClassificationWithOpenRouter)({
+  const completion = await (dependencies.complete ?? completeClassification)({
     ...buildClassificationPrompt(input, context.prompt, templates),
     jsonSchema,
     // Validated inside the completion so an off-schema call is retried

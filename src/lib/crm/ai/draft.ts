@@ -1,7 +1,8 @@
 import "server-only";
 
+import { completeCrmText } from "@/lib/ai/server/crmCompletion";
 import type { OpenRouterModelSelection } from "@/lib/ai/openrouter-types";
-import { completeStructuredWithOpenRouter, type StructuredCompletionTrace } from "@/lib/ai/server/structuredCompletion";
+import type { StructuredCompletionTrace } from "@/lib/ai/server/structuredCompletion";
 import { getPrompt } from "@/lib/observability/langfuse";
 import type { PromptName } from "@/lib/prompts/registry";
 import { fillPrompt } from "@/lib/prompts/template";
@@ -614,9 +615,9 @@ export function sanitizeProviderMetadata(value: unknown, depth = 0): unknown {
     .map(([key, item]) => [key, sanitizeProviderMetadata(item, depth + 1)]));
 }
 
-export const completeDraftWithOpenRouter: DraftCompletion = async (input) => {
+export const completeDraft: DraftCompletion = async (input) => {
   const tool = await getPrompt("crm/draft-tool");
-  return completeStructuredWithOpenRouter({
+  return completeCrmText({
     requestedModel: input.requestedModel,
     timeoutMs: input.timeoutMs,
     systemPrompt: input.systemPrompt,
@@ -648,7 +649,7 @@ export async function generateCrmDraft(
     throw new Error("CRM draft maxOutputTokens must be positive");
   }
 
-  const completion = await (dependencies.complete ?? completeDraftWithOpenRouter)({
+  const completion = await (dependencies.complete ?? completeDraft)({
     ...prompt,
     // Validated inside the completion so an off-schema call is retried
     // rather than failing the job; validated again below for the result.

@@ -4,7 +4,7 @@ import { formatAiInstructions } from "@/lib/crm/ai/instructions";
 import { and, asc, desc, eq, inArray, isNull } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { companies, people } from "@/lib/leads/schema";
-import { classifyCrmReply } from "@/lib/crm/ai/classify";
+import { classifyCrmReply, completeClassificationWithOpenRouter } from "@/lib/crm/ai/classify";
 import { getPromptTemplate } from "@/lib/observability/langfuse";
 import type { CrmClassificationResult } from "@/lib/crm/ai/types";
 import type { CrmEventActor } from "@/lib/crm/events";
@@ -405,7 +405,7 @@ async function classifyCallTranscriptUnsafe(callId: string): Promise<void> {
       transcriptTemplate: transcriptPrompt.text,
     }),
     trace: { name: "crm-classify-call", prompts: [transcriptPrompt], sessionId: callId, metadata: { callId } },
-  });
+  }, { complete: completeClassificationWithOpenRouter });
 
   // An AI campaign's lead gets its follow-up date from its engine, which has
   // already acted on the call's outcome; the transcript only sets the stage.

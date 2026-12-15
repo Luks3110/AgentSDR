@@ -326,6 +326,8 @@ You link your number through Unipile and install the AgentSDR Call Recorder Chro
 <details>
 <summary><b>Which AI models can I use?</b></summary>
 
+For local CRM reply classification and drafts, this fork also supports [Sign in with ChatGPT](docs/chatgpt-plan.md).
+
 Any model on OpenRouter, with your own key. Each call is pinned to the provider you picked, with fallbacks turned off, so your data only goes where you chose.
 </details>
 
