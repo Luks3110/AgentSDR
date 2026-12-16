@@ -9,7 +9,7 @@ import {
   unarchiveColumn,
 } from "@/lib/leads/columns";
 import { PG_TYPE_FOR_COLUMN_TYPE, type LeadColumnType } from "@/lib/leads/types";
-import { columnErrorResponse } from "../route";
+import { columnErrorResponse } from "../columnErrorResponse";
 
 /**
  * PATCH /api/leads/columns/[id]
